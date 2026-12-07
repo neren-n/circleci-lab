@@ -1,5 +1,20 @@
-# .circleci/config.yml
 version: 2.1
+
+commands:
+  install-deps:
+    description: "Установка зависимостей с кэшированием pip"
+    steps:
+      - restore_cache:
+          keys:
+            - pip-cache-v1-{{ checksum "requirements.txt" }}
+            - pip-cache-v1-
+      - run:
+          name: Install dependencies
+          command: pip install -r requirements.txt
+      - save_cache:
+          key: pip-cache-v1-{{ checksum "requirements.txt" }}
+          paths:
+            - ~/.cache/pip
 
 jobs:
   test:
@@ -7,14 +22,23 @@ jobs:
       - image: cimg/python:3.11
     steps:
       - checkout
-      - run:
-          name: Install dependencies
-          command: pip install -r requirements.txt
+      - install-deps
       - run:
           name: Run tests
           command: pytest
+
+  lint:
+    docker:
+      - image: cimg/python:3.11
+    steps:
+      - checkout
+      - install-deps
+      - run:
+          name: Check code style with black
+          command: black --check .
 
 workflows:
   build-and-test:
     jobs:
       - test
+      - lint
